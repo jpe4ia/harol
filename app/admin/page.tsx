@@ -1658,18 +1658,17 @@ export default function AdminPanel() {
                     </div>
                     <div>
                       <h3 className="text-lg font-semibold text-white">Assistant Trading</h3>
-                      <p className="text-sm text-white/50">Extension navigateur pour le flux de données Tradovate</p>
+                      <p className="text-sm text-white/50">Flux de données Tradovate vers les bots</p>
+                      <p className="text-xs text-white/30 mt-1">VPS Puppeteer ou Extension locale</p>
                     </div>
                   </div>
-                  <a
-                    href="chrome-extension://votre-extension-id/popup.html"
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <Link
+                    href="/admin/assistant"
                     className="flex items-center gap-2 px-4 py-2 bg-blue-500/20 text-blue-400 rounded-lg hover:bg-blue-500/30 transition-colors"
                   >
                     <ExternalLink className="w-4 h-4" />
                     Ouvrir Assistant
-                  </a>
+                  </Link>
                 </div>
               </div>
               
