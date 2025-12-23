@@ -1493,265 +1493,190 @@ export default function AdminPanel() {
             <div>
               <div className="flex items-center justify-between mb-8">
                 <div>
-                  <h1 className="text-2xl font-light text-white mb-2">Bots Trading</h1>
-                  <p className="text-white/50">Gérez vos bots de trading automatisé</p>
+                  <h1 className="text-2xl font-light text-white mb-2">Bots Trading VPS</h1>
+                  <p className="text-white/50">Contrôlez vos bots de trading en temps réel</p>
                 </div>
                 <button
-                  onClick={loadData}
+                  onClick={loadVpsBots}
+                  disabled={loadingVpsBots}
                   className="flex items-center gap-2 px-4 py-2 bg-white/5 text-white rounded-lg hover:bg-white/10 transition-colors"
                 >
-                  <RefreshCw className="w-4 h-4" />
+                  <RefreshCw className={`w-4 h-4 ${loadingVpsBots ? 'animate-spin' : ''}`} />
                   Actualiser
                 </button>
               </div>
 
               <div className="space-y-4">
-                {bots.map(bot => (
-                  <div key={bot.id} className="glass-card rounded-xl p-6">
+                {vpsBots.map(vpsBot => (
+                  <div key={vpsBot.code} className="glass-card rounded-xl p-6">
                     <div className="flex items-start justify-between mb-4">
                       <div className="flex items-center gap-4">
                         <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
-                          bot.status === 'running' ? 'bg-green-500/20' :
-                          bot.status === 'paused' ? 'bg-yellow-500/20' :
-                          bot.status === 'error' ? 'bg-red-500/20' :
-                          'bg-white/10'
+                          !vpsBot.connected ? 'bg-red-500/20' :
+                          vpsBot.running ? 'bg-green-500/20' : 'bg-white/10'
                         }`}>
                           <Bot className={`w-6 h-6 ${
-                            bot.status === 'running' ? 'text-green-400' :
-                            bot.status === 'paused' ? 'text-yellow-400' :
-                            bot.status === 'error' ? 'text-red-400' :
-                            'text-white/50'
+                            !vpsBot.connected ? 'text-red-400' :
+                            vpsBot.running ? 'text-green-400' : 'text-white/50'
                           }`} />
                         </div>
                         <div>
-                          <h3 className="text-lg font-semibold text-white">{bot.name}</h3>
-                          <p className="text-sm text-white/50">{bot.description}</p>
+                          <h3 className="text-lg font-semibold text-white">{vpsBot.name}</h3>
+                          <p className="text-sm text-white/50">
+                            {vpsBot.code === 'KBOT_A_SCALPING' ? 'Bot de scalping rapide' :
+                             vpsBot.code === 'KBOT_C_SPREADER' ? 'Bot de spread MNQ/MES' :
+                             'Bot de spread original'}
+                          </p>
                           <div className="flex items-center gap-2 mt-1">
                             <span className="text-xs bg-white/10 px-2 py-0.5 rounded text-white/60">
-                              {bot.code}
+                              {vpsBot.code}
                             </span>
                             <span className="text-xs bg-[#C5A052]/20 px-2 py-0.5 rounded text-[#C5A052]">
-                              {bot.strategy_type}
+                              {vpsBot.code.includes('SCALP') ? 'scalping' : 'spread'}
                             </span>
                           </div>
                         </div>
                       </div>
 
                       <div className={`px-3 py-1.5 rounded-full text-sm font-medium ${
-                        bot.status === 'running' ? 'bg-green-500/20 text-green-400' :
-                        bot.status === 'paused' ? 'bg-yellow-500/20 text-yellow-400' :
-                        bot.status === 'error' ? 'bg-red-500/20 text-red-400' :
+                        !vpsBot.connected ? 'bg-red-500/20 text-red-400' :
+                        vpsBot.running ? 'bg-green-500/20 text-green-400' :
                         'bg-white/10 text-white/50'
                       }`}>
-                        {bot.status === 'running' ? 'En cours' :
-                         bot.status === 'paused' ? 'En pause' :
-                         bot.status === 'error' ? 'Erreur' : 'Arrêté'}
+                        {!vpsBot.connected ? 'Déconnecté' :
+                         vpsBot.running ? 'En cours' : 'Arrêté'}
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
-                      <div className="bg-white/5 rounded-lg p-3">
-                        <p className="text-xs text-white/40 mb-1">P&L Total</p>
-                        <p className={`text-lg font-semibold ${bot.total_pnl >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-                          {bot.total_pnl >= 0 ? '+' : ''}{bot.total_pnl.toLocaleString('fr-FR')} €
-                        </p>
-                      </div>
-                      <div className="bg-white/5 rounded-lg p-3">
-                        <p className="text-xs text-white/40 mb-1">Trades</p>
-                        <p className="text-lg font-semibold text-white">{bot.total_trades}</p>
-                      </div>
-                      <div className="bg-white/5 rounded-lg p-3">
-                        <p className="text-xs text-white/40 mb-1">Dernier démarrage</p>
-                        <p className="text-sm text-white">
-                          {bot.last_started_at 
-                            ? new Date(bot.last_started_at).toLocaleString('fr-FR')
-                            : '-'
-                          }
-                        </p>
-                      </div>
-                      <div className="bg-white/5 rounded-lg p-3">
-                        <p className="text-xs text-white/40 mb-1">Dernier arrêt</p>
-                        <p className="text-sm text-white">
-                          {bot.last_stopped_at 
-                            ? new Date(bot.last_stopped_at).toLocaleString('fr-FR')
-                            : '-'
-                          }
-                        </p>
-                      </div>
-                    </div>
+                    {vpsBot.connected ? (
+                      <>
+                        <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-4">
+                          <div className="bg-white/5 rounded-lg p-3">
+                            <p className="text-xs text-white/40 mb-1">Balance</p>
+                            <p className="text-lg font-semibold text-[#C5A052]">
+                              ${vpsBot.paperStats?.totalPnL?.toLocaleString('fr-FR') || '0'}
+                            </p>
+                          </div>
+                          <div className="bg-white/5 rounded-lg p-3">
+                            <p className="text-xs text-white/40 mb-1">Position</p>
+                            <p className={`text-lg font-semibold ${
+                              vpsBot.inSpread ? 'text-yellow-400' : 'text-white/50'
+                            }`}>
+                              {vpsBot.inSpread ? vpsBot.legSide : 'Aucune'}
+                            </p>
+                          </div>
+                          <div className="bg-white/5 rounded-lg p-3">
+                            <p className="text-xs text-white/40 mb-1">P&L Trade</p>
+                            <p className={`text-lg font-semibold ${
+                              (vpsBot.spread || 0) >= 0 ? 'text-green-400' : 'text-red-400'
+                            }`}>
+                              ${vpsBot.spread?.toFixed(2) || '0.00'}
+                            </p>
+                          </div>
+                          <div className="bg-white/5 rounded-lg p-3">
+                            <p className="text-xs text-white/40 mb-1">P&L Jour</p>
+                            <p className={`text-lg font-semibold ${
+                              (vpsBot.paperStats?.totalPnL || 0) >= 0 ? 'text-green-400' : 'text-red-400'
+                            }`}>
+                              ${vpsBot.paperStats?.totalPnL?.toFixed(2) || '0.00'}
+                            </p>
+                          </div>
+                          <div className="bg-white/5 rounded-lg p-3">
+                            <p className="text-xs text-white/40 mb-1">Trades</p>
+                            <p className="text-lg font-semibold text-white">
+                              {vpsBot.paperStats?.totalTrades || 0}
+                              <span className="text-xs text-white/40 ml-1">
+                                ({vpsBot.paperStats?.winRate?.toFixed(0) || 0}% WR)
+                              </span>
+                            </p>
+                          </div>
+                        </div>
 
-                    {profile?.role === 'super_admin' && (
-                      <div className="flex items-center gap-2 pt-4 border-t border-white/5">
-                        {bot.status !== 'running' && (
-                          <button
-                            onClick={() => updateBotStatus(bot.id, 'running')}
-                            className="flex items-center gap-2 px-4 py-2 bg-green-500/20 text-green-400 rounded-lg hover:bg-green-500/30 transition-colors"
-                          >
-                            <Play className="w-4 h-4" />
-                            Démarrer
-                          </button>
-                        )}
-                        {bot.status === 'running' && (
-                          <>
-                            <button
-                              onClick={() => updateBotStatus(bot.id, 'paused')}
-                              className="flex items-center gap-2 px-4 py-2 bg-yellow-500/20 text-yellow-400 rounded-lg hover:bg-yellow-500/30 transition-colors"
+                        {profile?.role === 'super_admin' && (
+                          <div className="flex items-center gap-2 pt-4 border-t border-white/5">
+                            {!vpsBot.running ? (
+                              <button
+                                onClick={() => controlVpsBot(vpsBot.code, 'start')}
+                                className="flex items-center gap-2 px-4 py-2 bg-green-500/20 text-green-400 rounded-lg hover:bg-green-500/30 transition-colors"
+                              >
+                                <Play className="w-4 h-4" />
+                                Démarrer
+                              </button>
+                            ) : (
+                              <>
+                                <button
+                                  onClick={() => controlVpsBot(vpsBot.code, 'stop')}
+                                  className="flex items-center gap-2 px-4 py-2 bg-yellow-500/20 text-yellow-400 rounded-lg hover:bg-yellow-500/30 transition-colors"
+                                >
+                                  <Square className="w-4 h-4" />
+                                  Arrêter
+                                </button>
+                                <button
+                                  onClick={() => controlVpsBot(vpsBot.code, 'emergency-stop')}
+                                  className="flex items-center gap-2 px-4 py-2 bg-red-500/20 text-red-400 rounded-lg hover:bg-red-500/30 transition-colors"
+                                >
+                                  <AlertCircle className="w-4 h-4" />
+                                  Urgence
+                                </button>
+                              </>
+                            )}
+                            <Link
+                              href={`/admin/bots/${vpsBot.code}`}
+                              className="flex items-center gap-2 px-4 py-2 bg-[#C5A052]/20 text-[#C5A052] rounded-lg hover:bg-[#C5A052]/30 transition-colors ml-auto"
                             >
-                              <Pause className="w-4 h-4" />
-                              Pause
-                            </button>
-                            <button
-                              onClick={() => updateBotStatus(bot.id, 'stopped')}
-                              className="flex items-center gap-2 px-4 py-2 bg-red-500/20 text-red-400 rounded-lg hover:bg-red-500/30 transition-colors"
-                            >
-                              <Square className="w-4 h-4" />
-                              Arrêter
-                            </button>
-                          </>
+                              <ExternalLink className="w-4 h-4" />
+                              Ouvrir Interface
+                            </Link>
+                          </div>
                         )}
-                        {bot.status === 'paused' && (
-                          <button
-                            onClick={() => updateBotStatus(bot.id, 'stopped')}
-                            className="flex items-center gap-2 px-4 py-2 bg-red-500/20 text-red-400 rounded-lg hover:bg-red-500/30 transition-colors"
-                          >
-                            <Square className="w-4 h-4" />
-                            Arrêter
-                          </button>
-                        )}
-                        <button
-                          className="flex items-center gap-2 px-4 py-2 bg-white/5 text-white/60 rounded-lg hover:bg-white/10 transition-colors ml-auto"
-                        >
-                          <Settings className="w-4 h-4" />
-                          Configurer
-                        </button>
+                      </>
+                    ) : (
+                      <div className="text-center py-6">
+                        <p className="text-red-400 mb-2">Bot non connecté</p>
+                        <p className="text-white/40 text-sm">{vpsBot.error || 'Vérifiez le serveur VPS'}</p>
                       </div>
                     )}
                   </div>
                 ))}
+                
+                {vpsBots.length === 0 && (
+                  <div className="glass-card rounded-xl p-8 text-center">
+                    <Bot className="w-12 h-12 text-white/20 mx-auto mb-4" />
+                    <p className="text-white/50">
+                      {loadingVpsBots ? 'Chargement des bots...' : 'Aucun bot VPS détecté'}
+                    </p>
+                  </div>
+                )}
               </div>
 
-              {/* VPS Bots Live Status */}
-              <div className="mt-8">
-                <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-xl font-light text-white flex items-center gap-2">
-                    <Activity className="w-5 h-5 text-green-400" />
-                    Bots VPS - Temps Réel
-                  </h2>
-                  <button
-                    onClick={loadVpsBots}
-                    disabled={loadingVpsBots}
-                    className="flex items-center gap-2 px-3 py-1.5 bg-white/5 text-white/70 rounded-lg hover:bg-white/10 transition-colors text-sm"
+              {/* Assistant Trading Link */}
+              <div className="mt-8 glass-card rounded-xl p-6">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-4">
+                    <div className="w-12 h-12 rounded-xl bg-blue-500/20 flex items-center justify-center">
+                      <Activity className="w-6 h-6 text-blue-400" />
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-semibold text-white">Assistant Trading</h3>
+                      <p className="text-sm text-white/50">Extension navigateur pour le flux de données Tradovate</p>
+                    </div>
+                  </div>
+                  <a
+                    href="chrome-extension://votre-extension-id/popup.html"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-2 px-4 py-2 bg-blue-500/20 text-blue-400 rounded-lg hover:bg-blue-500/30 transition-colors"
                   >
-                    <RefreshCw className={`w-4 h-4 ${loadingVpsBots ? 'animate-spin' : ''}`} />
-                    Actualiser
-                  </button>
-                </div>
-                
-                <div className="grid md:grid-cols-3 gap-4">
-                  {vpsBots.map(vpsBot => (
-                    <div key={vpsBot.code} className={`rounded-xl p-4 border ${
-                      vpsBot.connected 
-                        ? vpsBot.running 
-                          ? 'bg-green-500/10 border-green-500/30' 
-                          : 'bg-white/5 border-white/10'
-                        : 'bg-red-500/10 border-red-500/30'
-                    }`}>
-                      <div className="flex items-center justify-between mb-3">
-                        <h3 className="text-white font-medium">{vpsBot.name}</h3>
-                        <span className={`w-2 h-2 rounded-full ${
-                          vpsBot.connected 
-                            ? vpsBot.running ? 'bg-green-400 animate-pulse' : 'bg-yellow-400'
-                            : 'bg-red-400'
-                        }`} />
-                      </div>
-                      
-                      {vpsBot.connected ? (
-                        <>
-                          <div className="grid grid-cols-2 gap-2 text-sm mb-3">
-                            <div className="bg-black/20 rounded p-2">
-                              <p className="text-white/40 text-xs">MNQ</p>
-                              <p className="text-white font-mono">{vpsBot.mnqPrice?.toFixed(2) || '-'}</p>
-                            </div>
-                            <div className="bg-black/20 rounded p-2">
-                              <p className="text-white/40 text-xs">MES</p>
-                              <p className="text-white font-mono">{vpsBot.mesPrice?.toFixed(2) || '-'}</p>
-                            </div>
-                            <div className="bg-black/20 rounded p-2">
-                              <p className="text-white/40 text-xs">Z-Score</p>
-                              <p className={`font-mono ${
-                                (vpsBot.zScore || 0) > 0 ? 'text-green-400' : 'text-red-400'
-                              }`}>{vpsBot.zScore?.toFixed(2) || '-'}</p>
-                            </div>
-                            <div className="bg-black/20 rounded p-2">
-                              <p className="text-white/40 text-xs">Position</p>
-                              <p className={`font-medium ${
-                                vpsBot.inSpread ? 'text-yellow-400' : 'text-white/50'
-                              }`}>{vpsBot.inSpread ? vpsBot.legSide : 'Aucune'}</p>
-                            </div>
-                          </div>
-                          
-                          {vpsBot.paperStats && (
-                            <div className="flex items-center justify-between text-xs mb-3 px-2">
-                              <span className="text-white/40">Trades: {vpsBot.paperStats.totalTrades}</span>
-                              <span className="text-white/40">WR: {vpsBot.paperStats.winRate?.toFixed(0)}%</span>
-                              <span className={vpsBot.paperStats.totalPnL >= 0 ? 'text-green-400' : 'text-red-400'}>
-                                P&L: ${vpsBot.paperStats.totalPnL?.toFixed(0)}
-                              </span>
-                            </div>
-                          )}
-                          
-                          {profile?.role === 'super_admin' && (
-                            <div className="flex gap-2">
-                              {!vpsBot.running ? (
-                                <button
-                                  onClick={() => controlVpsBot(vpsBot.code, 'start')}
-                                  className="flex-1 flex items-center justify-center gap-1 px-3 py-2 bg-green-500/20 text-green-400 rounded-lg hover:bg-green-500/30 transition-colors text-sm"
-                                >
-                                  <Play className="w-3 h-3" />
-                                  Start
-                                </button>
-                              ) : (
-                                <>
-                                  <button
-                                    onClick={() => controlVpsBot(vpsBot.code, 'stop')}
-                                    className="flex-1 flex items-center justify-center gap-1 px-3 py-2 bg-yellow-500/20 text-yellow-400 rounded-lg hover:bg-yellow-500/30 transition-colors text-sm"
-                                  >
-                                    <Square className="w-3 h-3" />
-                                    Stop
-                                  </button>
-                                  <button
-                                    onClick={() => controlVpsBot(vpsBot.code, 'emergency-stop')}
-                                    className="px-3 py-2 bg-red-500/20 text-red-400 rounded-lg hover:bg-red-500/30 transition-colors text-sm"
-                                    title="Arrêt d'urgence"
-                                  >
-                                    <AlertCircle className="w-4 h-4" />
-                                  </button>
-                                </>
-                              )}
-                            </div>
-                          )}
-                        </>
-                      ) : (
-                        <div className="text-center py-4">
-                          <p className="text-red-400 text-sm mb-2">Non connecté</p>
-                          <p className="text-white/40 text-xs">{vpsBot.error || 'VPS inaccessible'}</p>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                  
-                  {vpsBots.length === 0 && (
-                    <div className="col-span-3 text-center py-8 text-white/40">
-                      {loadingVpsBots ? 'Chargement...' : 'Aucun bot VPS détecté'}
-                    </div>
-                  )}
+                    <ExternalLink className="w-4 h-4" />
+                    Ouvrir Assistant
+                  </a>
                 </div>
               </div>
               
               <div className="mt-6 p-4 bg-green-500/10 border border-green-500/20 rounded-lg">
                 <p className="text-green-400 text-sm">
-                  <strong>✅ Connexion VPS active</strong> - Les bots sont hébergés sur le serveur dédié (82.165.129.230).
-                  Les données sont rafraîchies automatiquement toutes les 5 secondes.
+                  <strong>✅ Connexion VPS active</strong> - Serveur dédié 82.165.129.230.
+                  Données rafraîchies toutes les 5 secondes.
                 </p>
               </div>
             </div>
