@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="goldC" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#F5E6C4"/>
+      <stop offset="50%" style="stop-color:#C5A052"/>
+      <stop offset="100%" style="stop-color:#8B6914"/>
+    </linearGradient>
+    <linearGradient id="profit" x1="0%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" style="stop-color:#C5A052"/>
+      <stop offset="100%" style="stop-color:#22C55E"/>
+    </linearGradient>
+    <filter id="glowC">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  
+  <!-- Fond -->
+  <rect width="512" height="512" rx="110" fill="#0A0A0A"/>
+  
+  <!-- Hexagone externe (structure/stabilité) -->
+  <polygon points="256,70 410,155 410,355 256,440 102,355 102,155" fill="none" stroke="#C5A052" stroke-width="3" opacity="0.3"/>
+  
+  <!-- Courbe de performance explosive -->
+  <path 
+    d="M 80 380 C 130 370, 160 350, 200 300 S 260 200, 300 170 S 370 90, 440 60" 
+    fill="none" 
+    stroke="url(#profit)" 
+    stroke-width="8" 
+    stroke-linecap="round"
+    filter="url(#glowC)"
+  />
+  
+  <!-- Points sur la courbe -->
+  <circle cx="80" cy="380" r="10" fill="#C5A052"/>
+  <circle cx="200" cy="300" r="12" fill="#22C55E"/>
+  <circle cx="440" cy="60" r="18" fill="#22C55E">
+    <animate attributeName="r" values="16;20;16" dur="1.5s" repeatCount="indefinite"/>
+  </circle>
+  
+  <!-- H CENTRAL - Plus gros et centré -->
+  <g filter="url(#glowC)">
+    <!-- Barre gauche -->
+    <rect x="155" y="180" width="32" height="180" rx="16" fill="url(#goldC)"/>
+    <!-- Barre droite -->
+    <rect x="325" y="180" width="32" height="180" rx="16" fill="url(#goldC)"/>
+    <!-- Barre horizontale -->
+    <rect x="175" y="253" width="162" height="32" rx="16" fill="url(#goldC)"/>
+  </g>
+  
+  <!-- Étincelles de profit -->
+  <g fill="#C5A052">
+    <circle cx="400" cy="100" r="5" opacity="0.6">
+      <animate attributeName="opacity" values="0.3;0.9;0.3" dur="2s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="420" cy="80" r="4" opacity="0.5">
+      <animate attributeName="opacity" values="0.2;0.8;0.2" dur="1.8s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="380" cy="80" r="3" opacity="0.4">
+      <animate attributeName="opacity" values="0.4;1;0.4" dur="2.2s" repeatCount="indefinite"/>
+    </circle>
+  </g>
+</svg>
