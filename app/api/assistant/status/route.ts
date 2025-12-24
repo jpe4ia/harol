@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server'
 import { createServerSupabaseClient } from '@/lib/supabase-server'
 
 const VPS_SECRET_TOKEN = process.env.VPS_SECRET_TOKEN || 'leova-bots-secret-2025'
-const VPS_IP = '82.165.129.230'
 
 // Vérifier que l'utilisateur est super_admin
 async function checkSuperAdmin() {
@@ -33,33 +32,50 @@ export async function GET() {
   }
 
   try {
-    // Vérifier le status du scraper Puppeteer sur le VPS
-    // Pour l'instant, on retourne un status par défaut
-    // Le vrai status sera disponible quand PM2 sera configuré avec une API
+    // Récupérer le status directement du scraper VPS (port 3099)
+    const scraperResponse = await fetch('https://bots-api.harol.org/scraper-status', {
+      headers: { 'X-VPS-Token': VPS_SECRET_TOKEN },
+      cache: 'no-store',
+    })
     
-    // Essayer de récupérer les dernières données envoyées aux bots
+    if (scraperResponse.ok) {
+      const scraperData = await scraperResponse.json()
+      return NextResponse.json({
+        running: scraperData.running || false,
+        connected: !!(scraperData.lastPrices?.mnq || scraperData.lastPrices?.mes),
+        lastPrice: scraperData.lastPrices ? {
+          mnq: scraperData.lastPrices.mnq,
+          mes: scraperData.lastPrices.mes,
+          timestamp: scraperData.lastPrices.timestamp,
+        } : null,
+        error: scraperData.error,
+      })
+    }
+    
+    // Fallback: essayer de récupérer les prix depuis un bot
     const botResponse = await fetch('https://bots-api.harol.org/spreader-pure/api/status', {
       headers: { 'X-VPS-Token': VPS_SECRET_TOKEN },
       cache: 'no-store',
     })
     
-    let lastPrice = null
     if (botResponse.ok) {
       const botData = await botResponse.json()
-      if (botData.mnqPrice || botData.mesPrice) {
-        lastPrice = {
+      const hasData = !!(botData.mnqPrice || botData.mesPrice)
+      return NextResponse.json({
+        running: hasData, // Actif si les prix arrivent
+        connected: hasData,
+        lastPrice: hasData ? {
           mnq: botData.mnqPrice,
           mes: botData.mesPrice,
           timestamp: Date.now(),
-        }
-      }
+        } : null,
+      })
     }
 
     return NextResponse.json({
-      running: false, // Le scraper n'est pas encore démarré automatiquement
-      connected: !!lastPrice?.mnq,
-      lastPrice,
-      message: 'Scraper VPS disponible - Configurez les credentials Tradovate pour l\'activer',
+      running: false,
+      connected: false,
+      error: 'Scraper non disponible',
     })
   } catch (error) {
     return NextResponse.json({
@@ -69,4 +85,3 @@ export async function GET() {
     })
   }
 }
-

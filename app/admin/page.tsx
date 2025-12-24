@@ -1568,17 +1568,17 @@ export default function AdminPanel() {
                           <div className="bg-white/5 rounded-lg p-3">
                             <p className="text-xs text-white/40 mb-1">P&L Trade</p>
                             <p className={`text-lg font-semibold ${
-                              (vpsBot.spread || 0) >= 0 ? 'text-green-400' : 'text-red-400'
+                              (Number(vpsBot.spread) || 0) >= 0 ? 'text-green-400' : 'text-red-400'
                             }`}>
-                              ${vpsBot.spread?.toFixed(2) || '0.00'}
+                              ${typeof vpsBot.spread === 'number' ? vpsBot.spread.toFixed(2) : '0.00'}
                             </p>
                           </div>
                           <div className="bg-white/5 rounded-lg p-3">
                             <p className="text-xs text-white/40 mb-1">P&L Jour</p>
                             <p className={`text-lg font-semibold ${
-                              (vpsBot.paperStats?.totalPnL || 0) >= 0 ? 'text-green-400' : 'text-red-400'
+                              (Number(vpsBot.paperStats?.totalPnL) || 0) >= 0 ? 'text-green-400' : 'text-red-400'
                             }`}>
-                              ${vpsBot.paperStats?.totalPnL?.toFixed(2) || '0.00'}
+                              ${typeof vpsBot.paperStats?.totalPnL === 'number' ? vpsBot.paperStats.totalPnL.toFixed(2) : '0.00'}
                             </p>
                           </div>
                           <div className="bg-white/5 rounded-lg p-3">
@@ -1586,7 +1586,7 @@ export default function AdminPanel() {
                             <p className="text-lg font-semibold text-white">
                               {vpsBot.paperStats?.totalTrades || 0}
                               <span className="text-xs text-white/40 ml-1">
-                                ({vpsBot.paperStats?.winRate?.toFixed(0) || 0}% WR)
+                                ({typeof vpsBot.paperStats?.winRate === 'number' ? vpsBot.paperStats.winRate.toFixed(0) : 0}% WR)
                               </span>
                             </p>
                           </div>
