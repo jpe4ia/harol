@@ -9,13 +9,17 @@ const BOT_URLS: Record<string, { name: string; url: string }> = {
     name: 'KBOT A - Scalping',
     url: '/api/bots/proxy?bot=scalper',
   },
+  'KBOT_B_SPREADER_ORIGINAL': {
+    name: 'KBOT B - Spreader Original',
+    url: '/api/bots/proxy?bot=spreader',
+  },
   'KBOT_C_SPREADER': {
     name: 'KBOT C - Spreader Pure',
     url: '/api/bots/proxy?bot=spreader-pure',
   },
-  'KBOT_B_SPREADER_ORIGINAL': {
-    name: 'KBOT B - Spreader Original',
-    url: '/api/bots/proxy?bot=spreader',
+  'KBOT_D_SCALPER_ATR20': {
+    name: 'KBOT D - Scalper ATR<20',
+    url: '/api/bots/proxy?bot=scalper-atr20',
   },
 }
 

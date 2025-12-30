@@ -10,13 +10,17 @@ const BOTS_CONFIG = {
     name: 'KBOT A - Scalping',
     vpsUrl: 'https://bots-api.harol.org/scalper',
   },
+  'KBOT_B_SPREADER_ORIGINAL': {
+    name: 'KBOT B - Spreader Original',
+    vpsUrl: 'https://bots-api.harol.org/spreader',
+  },
   'KBOT_C_SPREADER': {
     name: 'KBOT C - Spreader Pure',
     vpsUrl: 'https://bots-api.harol.org/spreader-pure',
   },
-  'KBOT_B_SPREADER_ORIGINAL': {
-    name: 'KBOT B - Spreader Original',
-    vpsUrl: 'https://bots-api.harol.org/spreader',
+  'KBOT_D_SCALPER_ATR20': {
+    name: 'KBOT D - Scalper ATR<20',
+    vpsUrl: 'https://bots-api.harol.org/scalper-atr20',
   },
 }
 
@@ -55,7 +59,18 @@ export async function GET() {
     )
   }
 
+  const supabase = await createServerSupabaseClient()
+
   try {
+    // Récupérer les infos de visibilité depuis Supabase
+    const { data: dbBots } = await supabase
+      .from('bots')
+      .select('code, visible_to_actionnaires')
+    
+    const visibilityMap = new Map(
+      dbBots?.map(b => [b.code, b.visible_to_actionnaires]) || []
+    )
+
     const botsStatus = await Promise.all(
       Object.entries(BOTS_CONFIG).map(async ([code, config]) => {
         try {
@@ -75,6 +90,7 @@ export async function GET() {
               connected: false,
               status: 'error',
               error: `HTTP ${response.status}`,
+              visible_to_actionnaires: visibilityMap.get(code) ?? false,
             }
           }
           
@@ -94,6 +110,7 @@ export async function GET() {
             mesPrice: data.mesPrice,
             paperStats: data.paperStats,
             lastUpdate: data.lastUpdate,
+            visible_to_actionnaires: visibilityMap.get(code) ?? false,
           }
         } catch (error) {
           return {
@@ -102,6 +119,7 @@ export async function GET() {
             connected: false,
             status: 'error',
             error: error instanceof Error ? error.message : 'Connection failed',
+            visible_to_actionnaires: visibilityMap.get(code) ?? false,
           }
         }
       })
@@ -189,6 +207,55 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     return NextResponse.json(
       { success: false, error: error instanceof Error ? error.message : 'Failed to control bot' },
+      { status: 500 }
+    )
+  }
+}
+
+// PATCH - Mettre à jour la visibilité d'un bot pour les actionnaires
+export async function PATCH(request: NextRequest) {
+  // Vérifier l'authentification
+  const auth = await checkSuperAdmin()
+  if (!auth.authorized) {
+    return NextResponse.json(
+      { success: false, error: auth.error },
+      { status: 401 }
+    )
+  }
+
+  try {
+    const { botCode, visible_to_actionnaires } = await request.json()
+    
+    if (!botCode || typeof visible_to_actionnaires !== 'boolean') {
+      return NextResponse.json(
+        { success: false, error: 'Missing botCode or visible_to_actionnaires' },
+        { status: 400 }
+      )
+    }
+    
+    const supabase = await createServerSupabaseClient()
+    
+    const { error } = await supabase
+      .from('bots')
+      .update({ visible_to_actionnaires })
+      .eq('code', botCode)
+    
+    if (error) {
+      console.error('Erreur update visibilité:', error)
+      return NextResponse.json(
+        { success: false, error: 'Erreur base de données' },
+        { status: 500 }
+      )
+    }
+    
+    return NextResponse.json({ 
+      success: true, 
+      botCode,
+      visible_to_actionnaires
+    })
+  } catch (error) {
+    return NextResponse.json(
+      { success: false, error: error instanceof Error ? error.message : 'Failed to update bot visibility' },
       { status: 500 }
     )
   }

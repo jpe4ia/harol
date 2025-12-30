@@ -66,3 +66,4 @@ WHERE p.role = 'actionnaire';
 
 
 
+

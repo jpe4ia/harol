@@ -5,17 +5,28 @@ const VPS_SECRET_TOKEN = process.env.VPS_SECRET_TOKEN || 'leova-bots-secret-2025
 
 const BOT_URLS: Record<string, string> = {
   'scalper': 'https://bots-api.harol.org/scalper/',
-  'spreader-pure': 'https://bots-api.harol.org/spreader-pure/',
   'spreader': 'https://bots-api.harol.org/spreader/',
+  'spreader-pure': 'https://bots-api.harol.org/spreader-pure/',
+  'scalper-atr20': 'https://bots-api.harol.org/scalper-atr20/',
 }
 
-// Vérifier que l'utilisateur est super_admin
-async function checkSuperAdmin() {
+// Pages bloquées pour les actionnaires (config, API)
+const BLOCKED_PATHS_FOR_ACTIONNAIRES = [
+  'api-config.html',
+  'config.html',
+  'api.html',
+  'settings.html',
+  'api/',
+  'config/',
+]
+
+// Vérifier le rôle de l'utilisateur
+async function checkUserRole() {
   const supabase = await createServerSupabaseClient()
   const { data: { user } } = await supabase.auth.getUser()
   
   if (!user) {
-    return { authorized: false, error: 'Non authentifié' }
+    return { authorized: false, error: 'Non authentifié', role: null }
   }
   
   const { data: profile } = await supabase
@@ -24,16 +35,21 @@ async function checkSuperAdmin() {
     .eq('id', user.id)
     .single()
   
-  if (!profile || profile.role !== 'super_admin') {
-    return { authorized: false, error: 'Accès réservé aux super administrateurs' }
+  if (!profile) {
+    return { authorized: false, error: 'Profil non trouvé', role: null }
   }
   
-  return { authorized: true, userId: user.id }
+  // Seuls super_admin, admin et actionnaire peuvent accéder au proxy
+  if (!['super_admin', 'admin', 'actionnaire'].includes(profile.role)) {
+    return { authorized: false, error: 'Accès non autorisé', role: profile.role }
+  }
+  
+  return { authorized: true, userId: user.id, role: profile.role }
 }
 
 export async function GET(request: NextRequest) {
   // Vérifier l'authentification
-  const auth = await checkSuperAdmin()
+  const auth = await checkUserRole()
   if (!auth.authorized) {
     return new NextResponse(
       `<!DOCTYPE html>
@@ -56,6 +72,34 @@ export async function GET(request: NextRequest) {
 
   const bot = request.nextUrl.searchParams.get('bot')
   const path = request.nextUrl.searchParams.get('path') || ''
+  
+  // Bloquer les pages sensibles pour les actionnaires
+  if (auth.role === 'actionnaire') {
+    const isBlockedPath = BLOCKED_PATHS_FOR_ACTIONNAIRES.some(blocked => 
+      path.toLowerCase().includes(blocked.toLowerCase())
+    )
+    
+    if (isBlockedPath) {
+      return new NextResponse(
+        `<!DOCTYPE html>
+        <html>
+          <head><title>Accès restreint</title></head>
+          <body style="background:#0a0f1a;color:#fff;display:flex;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;">
+            <div style="text-align:center">
+              <h1 style="color:#f59e0b">🔒 Accès restreint</h1>
+              <p>Cette page n'est pas accessible aux actionnaires.</p>
+              <p style="color:#888">Vous avez un accès en lecture seule aux interfaces des bots.</p>
+              <a href="/actionnaire/bots" style="color:#C5A052">Retour aux bots</a>
+            </div>
+          </body>
+        </html>`,
+        { 
+          status: 403,
+          headers: { 'Content-Type': 'text/html' }
+        }
+      )
+    }
+  }
   
   if (!bot || !BOT_URLS[bot]) {
     return new NextResponse('Bot non trouvé', { status: 404 })
@@ -83,11 +127,16 @@ export async function GET(request: NextRequest) {
     // Réécrire les URLs dans le HTML pour passer par le proxy
     let modifiedBody = body
     if (contentType.includes('text/html')) {
-      // Réécrire les liens relatifs pour passer par le proxy
+      // Réécrire les liens absolus (commençant par /)
       modifiedBody = body
         .replace(/href="\/([^"]*?)"/g, `href="/api/bots/proxy?bot=${bot}&path=$1"`)
         .replace(/src="\/([^"]*?)"/g, `src="/api/bots/proxy?bot=${bot}&path=$1"`)
         .replace(/url\('\/([^']*?)'\)/g, `url('/api/bots/proxy?bot=${bot}&path=$1')`)
+      
+      // Réécrire les liens relatifs (fichiers .html sans /)
+      modifiedBody = modifiedBody
+        .replace(/href="([a-zA-Z0-9_-]+\.html)"/g, `href="/api/bots/proxy?bot=${bot}&path=$1"`)
+        .replace(/href="\.\/([^"]+)"/g, `href="/api/bots/proxy?bot=${bot}&path=$1"`)
     }
     
     return new NextResponse(modifiedBody, {

@@ -49,6 +49,7 @@ export interface Bot {
   last_stopped_at: string | null
   total_trades: number
   total_pnl: number
+  visible_to_actionnaires: boolean
   created_at: string
   updated_at: string
 }

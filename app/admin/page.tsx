@@ -112,6 +112,7 @@ export default function AdminPanel() {
     }
     lastUpdate?: string
     error?: string
+    visible_to_actionnaires?: boolean
   }
   const [vpsBots, setVpsBots] = useState<VpsBotStatus[]>([])
   const [loadingVpsBots, setLoadingVpsBots] = useState(false)
@@ -319,6 +320,27 @@ export default function AdminPanel() {
     } catch (error) {
       console.error('Erreur contrôle bot:', error)
       alert('Erreur de connexion au bot')
+    }
+  }
+
+  // Toggle visibilité d'un bot pour les actionnaires
+  const toggleBotVisibility = async (botCode: string, currentVisibility: boolean) => {
+    try {
+      const response = await fetch('/api/bots', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ botCode, visible_to_actionnaires: !currentVisibility }),
+      })
+      
+      if (response.ok) {
+        await loadVpsBots()
+      } else {
+        const data = await response.json()
+        alert('Erreur: ' + (data.error || 'Modification échouée'))
+      }
+    } catch (error) {
+      console.error('Erreur toggle visibilité:', error)
+      alert('Erreur de connexion')
     }
   }
 
@@ -1593,41 +1615,63 @@ export default function AdminPanel() {
                         </div>
 
                         {profile?.role === 'super_admin' && (
-                          <div className="flex items-center gap-2 pt-4 border-t border-white/5">
-                            {!vpsBot.running ? (
-                              <button
-                                onClick={() => controlVpsBot(vpsBot.code, 'start')}
-                                className="flex items-center gap-2 px-4 py-2 bg-green-500/20 text-green-400 rounded-lg hover:bg-green-500/30 transition-colors"
+                          <>
+                            <div className="flex items-center gap-2 pt-4 border-t border-white/5">
+                              {!vpsBot.running ? (
+                                <button
+                                  onClick={() => controlVpsBot(vpsBot.code, 'start')}
+                                  className="flex items-center gap-2 px-4 py-2 bg-green-500/20 text-green-400 rounded-lg hover:bg-green-500/30 transition-colors"
+                                >
+                                  <Play className="w-4 h-4" />
+                                  Démarrer
+                                </button>
+                              ) : (
+                                <>
+                                  <button
+                                    onClick={() => controlVpsBot(vpsBot.code, 'stop')}
+                                    className="flex items-center gap-2 px-4 py-2 bg-yellow-500/20 text-yellow-400 rounded-lg hover:bg-yellow-500/30 transition-colors"
+                                  >
+                                    <Square className="w-4 h-4" />
+                                    Arrêter
+                                  </button>
+                                  <button
+                                    onClick={() => controlVpsBot(vpsBot.code, 'emergency-stop')}
+                                    className="flex items-center gap-2 px-4 py-2 bg-red-500/20 text-red-400 rounded-lg hover:bg-red-500/30 transition-colors"
+                                  >
+                                    <AlertCircle className="w-4 h-4" />
+                                    Urgence
+                                  </button>
+                                </>
+                              )}
+                              <Link
+                                href={`/admin/bots/${vpsBot.code}`}
+                                className="flex items-center gap-2 px-4 py-2 bg-[#C5A052]/20 text-[#C5A052] rounded-lg hover:bg-[#C5A052]/30 transition-colors ml-auto"
                               >
-                                <Play className="w-4 h-4" />
-                                Démarrer
+                                <ExternalLink className="w-4 h-4" />
+                                Ouvrir Interface
+                              </Link>
+                            </div>
+                            <div className="flex items-center justify-between mt-4 pt-4 border-t border-white/5">
+                              <div className="flex items-center gap-2">
+                                <Eye className="w-4 h-4 text-white/40" />
+                                <span className="text-sm text-white/60">Visible actionnaires</span>
+                              </div>
+                              <button
+                                onClick={() => toggleBotVisibility(vpsBot.code, vpsBot.visible_to_actionnaires ?? false)}
+                                className={`relative w-12 h-6 rounded-full transition-colors ${
+                                  vpsBot.visible_to_actionnaires 
+                                    ? 'bg-emerald-500' 
+                                    : 'bg-white/20'
+                                }`}
+                              >
+                                <span className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-transform ${
+                                  vpsBot.visible_to_actionnaires 
+                                    ? 'translate-x-7' 
+                                    : 'translate-x-1'
+                                }`} />
                               </button>
-                            ) : (
-                              <>
-                                <button
-                                  onClick={() => controlVpsBot(vpsBot.code, 'stop')}
-                                  className="flex items-center gap-2 px-4 py-2 bg-yellow-500/20 text-yellow-400 rounded-lg hover:bg-yellow-500/30 transition-colors"
-                                >
-                                  <Square className="w-4 h-4" />
-                                  Arrêter
-                                </button>
-                                <button
-                                  onClick={() => controlVpsBot(vpsBot.code, 'emergency-stop')}
-                                  className="flex items-center gap-2 px-4 py-2 bg-red-500/20 text-red-400 rounded-lg hover:bg-red-500/30 transition-colors"
-                                >
-                                  <AlertCircle className="w-4 h-4" />
-                                  Urgence
-                                </button>
-                              </>
-                            )}
-                            <Link
-                              href={`/admin/bots/${vpsBot.code}`}
-                              className="flex items-center gap-2 px-4 py-2 bg-[#C5A052]/20 text-[#C5A052] rounded-lg hover:bg-[#C5A052]/30 transition-colors ml-auto"
-                            >
-                              <ExternalLink className="w-4 h-4" />
-                              Ouvrir Interface
-                            </Link>
-                          </div>
+                            </div>
+                          </>
                         )}
                       </>
                     ) : (

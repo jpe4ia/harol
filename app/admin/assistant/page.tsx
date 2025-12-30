@@ -35,6 +35,39 @@ export default function AssistantPage() {
   const [scraperStatus, setScraperStatus] = useState<ScraperStatus | null>(null)
   const [loading, setLoading] = useState(true)
   const [actionLoading, setActionLoading] = useState(false)
+  const [authorized, setAuthorized] = useState(false)
+
+  // Vérifier que l'utilisateur est super_admin
+  useEffect(() => {
+    const checkAuth = async () => {
+      try {
+        const { createClient } = await import('@/lib/supabase')
+        const supabase = createClient()
+        const { data: { user } } = await supabase.auth.getUser()
+        
+        if (!user) {
+          router.push('/login')
+          return
+        }
+        
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('role')
+          .eq('id', user.id)
+          .single()
+        
+        if (!profile || profile.role !== 'super_admin') {
+          router.push('/admin')
+          return
+        }
+        
+        setAuthorized(true)
+      } catch {
+        router.push('/admin')
+      }
+    }
+    checkAuth()
+  }, [router])
 
   const loadScraperStatus = async () => {
     try {
@@ -50,29 +83,44 @@ export default function AssistantPage() {
     }
   }
 
-  const controlScraper = async (action: 'start' | 'stop') => {
+  const controlScraper = async (action: 'start' | 'stop' | 'restart', service: string = 'tradovate-scraper') => {
     setActionLoading(true)
     try {
       const response = await fetch('/api/assistant/control', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action }),
+        body: JSON.stringify({ action, service }),
       })
-      if (response.ok) {
-        await loadScraperStatus()
+      const data = await response.json()
+      if (data.success) {
+        // Attendre un peu puis recharger le status
+        setTimeout(() => loadScraperStatus(), 2000)
+      } else {
+        alert(data.error || 'Erreur lors de l\'action')
       }
     } catch (error) {
       console.error('Erreur contrôle scraper:', error)
+      alert('Erreur de connexion')
     } finally {
       setActionLoading(false)
     }
   }
 
   useEffect(() => {
-    loadScraperStatus()
-    const interval = setInterval(loadScraperStatus, 5000)
-    return () => clearInterval(interval)
-  }, [])
+    if (authorized) {
+      loadScraperStatus()
+      const interval = setInterval(loadScraperStatus, 5000)
+      return () => clearInterval(interval)
+    }
+  }, [authorized])
+
+  if (!authorized) {
+    return (
+      <div className="min-h-screen bg-[#0a0f1a] flex items-center justify-center">
+        <RefreshCw className="w-8 h-8 text-white/50 animate-spin" />
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-[#0a0f1a]">
@@ -191,7 +239,26 @@ export default function AssistantPage() {
                     Arrêter
                   </button>
                 )}
+                <button
+                  onClick={() => controlScraper('restart')}
+                  disabled={actionLoading}
+                  className="flex items-center justify-center gap-2 px-4 py-2 bg-yellow-500/20 text-yellow-400 rounded-lg hover:bg-yellow-500/30 transition-colors"
+                  title="Redémarrer Tradovate/Puppeteer"
+                >
+                  <RefreshCw className={`w-4 h-4 ${actionLoading ? 'animate-spin' : ''}`} />
+                  Restart
+                </button>
               </div>
+
+              {/* Bouton restart tous les services */}
+              <button
+                onClick={() => controlScraper('restart', 'all')}
+                disabled={actionLoading}
+                className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-purple-500/20 text-purple-400 rounded-lg hover:bg-purple-500/30 transition-colors text-sm"
+              >
+                <RefreshCw className={`w-4 h-4 ${actionLoading ? 'animate-spin' : ''}`} />
+                Redémarrer tous les services VPS
+              </button>
 
               <div className="p-3 bg-yellow-500/10 border border-yellow-500/20 rounded-lg">
                 <p className="text-yellow-400 text-xs">
@@ -282,7 +349,7 @@ export default function AssistantPage() {
                 <Server className="w-8 h-8 text-green-400" />
               </div>
               <p className="text-sm text-white">Bots VPS</p>
-              <p className="text-xs text-white/40">8080, 8082, 8084</p>
+              <p className="text-xs text-white/40">8080, 8082, 8083, 8090</p>
             </div>
           </div>
         </div>
