@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { createClient } from '@/lib/supabase-client'
+import { createClient } from '@/lib/supabase'
 import { Bot, TrendingUp, TrendingDown, Activity, RefreshCw, Eye, Lock, Wifi, WifiOff } from 'lucide-react'
 
 interface BotStatus {
