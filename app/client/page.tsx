@@ -1,12 +1,13 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Image from 'next/image'
 import Link from 'next/link'
-import { ArrowLeft, Eye, EyeOff, Lock, Mail, AlertCircle, Loader2 } from 'lucide-react'
+import { ArrowLeft, Eye, EyeOff, Lock, Mail, AlertCircle, Loader2, Fingerprint, Shield } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import TwoFactorVerify from '@/components/TwoFactorVerify'
+import PasskeyVerify from '@/components/PasskeyVerify'
 
 export default function ClientLogin() {
   const router = useRouter()
@@ -22,8 +23,12 @@ export default function ClientLogin() {
   
   // État pour le 2FA
   const [show2FA, setShow2FA] = useState(false)
+  const [showPasskeyVerify, setShowPasskeyVerify] = useState(false)
   const [mfaFactorId, setMfaFactorId] = useState<string | null>(null)
   const [pendingRedirect, setPendingRedirect] = useState<string | null>(null)
+  const [hasTOTP, setHasTOTP] = useState(false)
+  const [hasPasskeys, setHasPasskeys] = useState(false)
+  const [show2FAChoice, setShow2FAChoice] = useState(false)
   
   // Messages d'état
   const errorParam = searchParams.get('error')
@@ -84,28 +89,57 @@ export default function ClientLogin() {
           return
         }
 
-        // Vérifier si le 2FA est activé
+        const targetRedirect = profile?.role === 'super_admin' || profile?.role === 'admin' 
+          ? '/admin' 
+          : redirectTo
+        setPendingRedirect(targetRedirect)
+
+        // Vérifier les méthodes 2FA disponibles
         const { data: factorsData } = await supabase.auth.mfa.listFactors()
-        const verifiedFactors = factorsData?.totp?.filter(f => f.status === 'verified') || []
+        const verifiedTOTP = factorsData?.totp?.filter(f => f.status === 'verified') || []
         
-        if (verifiedFactors.length > 0) {
-          // 2FA activé - afficher l'écran de vérification
-          const targetRedirect = profile?.role === 'super_admin' || profile?.role === 'admin' 
-            ? '/admin' 
-            : redirectTo
-          setMfaFactorId(verifiedFactors[0].id)
-          setPendingRedirect(targetRedirect)
-          setShow2FA(true)
-          setIsLoading(false)
-          return
+        // Vérifier les passkeys
+        let passkeyCount = 0
+        try {
+          const passkeyResponse = await fetch('/api/auth/passkey')
+          const passkeyData = await passkeyResponse.json()
+          passkeyCount = passkeyData.passkeyCount || 0
+        } catch {
+          // Ignorer les erreurs
         }
 
-        // Pas de 2FA - rediriger directement
-        if (profile?.role === 'super_admin' || profile?.role === 'admin') {
-          router.push('/admin')
+        const hasTOTPFactors = verifiedTOTP.length > 0
+        const hasPasskeyFactors = passkeyCount > 0
+
+        setHasTOTP(hasTOTPFactors)
+        setHasPasskeys(hasPasskeyFactors)
+
+        if (hasTOTPFactors && hasPasskeyFactors) {
+          // Les deux méthodes sont disponibles - laisser choisir
+          // Mais prioriser le passkey sur mobile
+          const isMobile = /iPhone|iPad|Android/i.test(navigator.userAgent)
+          if (isMobile) {
+            // Sur mobile, essayer d'abord le passkey
+            setMfaFactorId(verifiedTOTP[0].id)
+            setShowPasskeyVerify(true)
+          } else {
+            // Sur desktop, afficher le choix
+            setMfaFactorId(verifiedTOTP[0].id)
+            setShow2FAChoice(true)
+          }
+        } else if (hasPasskeyFactors) {
+          // Seulement passkey
+          setShowPasskeyVerify(true)
+        } else if (hasTOTPFactors) {
+          // Seulement TOTP
+          setMfaFactorId(verifiedTOTP[0].id)
+          setShow2FA(true)
         } else {
-          router.push(redirectTo)
+          // Pas de 2FA - rediriger directement
+          router.push(targetRedirect)
         }
+        
+        setIsLoading(false)
       }
     } catch {
       setError('Une erreur est survenue. Veuillez réessayer.')
@@ -123,11 +157,105 @@ export default function ClientLogin() {
     const supabase = createClient()
     await supabase.auth.signOut()
     setShow2FA(false)
+    setShowPasskeyVerify(false)
+    setShow2FAChoice(false)
     setMfaFactorId(null)
     setPendingRedirect(null)
   }
 
-  // Afficher l'écran de vérification 2FA
+  const handlePasskeyFallbackToTOTP = () => {
+    setShowPasskeyVerify(false)
+    setShow2FA(true)
+  }
+
+  // Afficher l'écran de choix de méthode 2FA
+  if (show2FAChoice) {
+    return (
+      <div className="min-h-screen bg-[#0a0a0a] flex items-center justify-center p-4">
+        <div className="w-full max-w-md">
+          <div className="text-center mb-8">
+            <Image
+              src="/logo.png"
+              alt="HAROL"
+              width={180}
+              height={60}
+              className="mx-auto mb-6"
+            />
+          </div>
+
+          <div className="glass-card rounded-xl p-8">
+            <div className="text-center mb-6">
+              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-[#C5A052]/20 flex items-center justify-center">
+                <Shield className="w-8 h-8 text-[#C5A052]" />
+              </div>
+              <h2 className="text-xl font-serif text-white mb-2">
+                Vérification en deux étapes
+              </h2>
+              <p className="text-white/50 text-sm">
+                Choisissez votre méthode d&apos;authentification
+              </p>
+            </div>
+
+            <div className="space-y-3">
+              {/* Option Passkey */}
+              <button
+                onClick={() => {
+                  setShow2FAChoice(false)
+                  setShowPasskeyVerify(true)
+                }}
+                className="w-full p-4 bg-gradient-to-r from-blue-500/10 to-purple-500/10 border border-blue-500/30 rounded-xl hover:border-blue-500/50 transition-all flex items-center gap-4"
+              >
+                <div className="w-12 h-12 rounded-lg bg-blue-500/20 flex items-center justify-center flex-shrink-0">
+                  <Fingerprint className="w-6 h-6 text-blue-400" />
+                </div>
+                <div className="text-left">
+                  <p className="text-white font-medium">Biométrie</p>
+                  <p className="text-white/50 text-sm">Face ID, Touch ID, empreinte</p>
+                </div>
+              </button>
+
+              {/* Option TOTP */}
+              <button
+                onClick={() => {
+                  setShow2FAChoice(false)
+                  setShow2FA(true)
+                }}
+                className="w-full p-4 bg-white/5 border border-white/10 rounded-xl hover:border-white/20 transition-all flex items-center gap-4"
+              >
+                <div className="w-12 h-12 rounded-lg bg-[#C5A052]/20 flex items-center justify-center flex-shrink-0">
+                  <Shield className="w-6 h-6 text-[#C5A052]" />
+                </div>
+                <div className="text-left">
+                  <p className="text-white font-medium">Code à 6 chiffres</p>
+                  <p className="text-white/50 text-sm">Google Authenticator, etc.</p>
+                </div>
+              </button>
+            </div>
+
+            <button
+              onClick={handle2FACancel}
+              className="w-full mt-4 py-2 text-white/50 hover:text-white transition-colors text-sm"
+            >
+              Annuler
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // Afficher l'écran de vérification Passkey
+  if (showPasskeyVerify) {
+    return (
+      <PasskeyVerify
+        onSuccess={handle2FASuccess}
+        onCancel={handle2FACancel}
+        onFallbackToTOTP={hasTOTP ? handlePasskeyFallbackToTOTP : undefined}
+      />
+    )
+  }
+
+  // Afficher l'écran de vérification TOTP
   if (show2FA && mfaFactorId) {
     return (
       <TwoFactorVerify
