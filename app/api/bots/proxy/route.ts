@@ -137,6 +137,43 @@ export async function GET(request: NextRequest) {
       modifiedBody = modifiedBody
         .replace(/href="([a-zA-Z0-9_-]+\.html)"/g, `href="/api/bots/proxy?bot=${bot}&path=$1"`)
         .replace(/href="\.\/([^"]+)"/g, `href="/api/bots/proxy?bot=${bot}&path=$1"`)
+      
+      // Injecter un script pour intercepter les appels fetch et les rediriger vers le proxy
+      const fetchInterceptScript = `
+<script>
+(function() {
+  const originalFetch = window.fetch;
+  const BOT_NAME = '${bot}';
+  const PROXY_BASE = '/api/bots/proxy';
+  
+  window.fetch = function(url, options = {}) {
+    let targetUrl = url;
+    
+    // Si c'est une URL relative commençant par /api ou une URL relative simple
+    if (typeof url === 'string') {
+      if (url.startsWith('/api/') || url.startsWith('/')) {
+        // Convertir en URL proxy
+        const path = url.startsWith('/') ? url.substring(1) : url;
+        targetUrl = PROXY_BASE + '?bot=' + BOT_NAME + '&path=' + encodeURIComponent(path);
+      } else if (!url.startsWith('http') && !url.startsWith('//')) {
+        // URL relative sans /
+        targetUrl = PROXY_BASE + '?bot=' + BOT_NAME + '&path=' + encodeURIComponent(url);
+      }
+    }
+    
+    return originalFetch.call(this, targetUrl, options);
+  };
+  
+  console.log('[Proxy] Fetch intercepté pour bot:', BOT_NAME);
+})();
+</script>`;
+      
+      // Injecter le script après <head> ou au début du body
+      if (modifiedBody.includes('<head>')) {
+        modifiedBody = modifiedBody.replace('<head>', '<head>' + fetchInterceptScript)
+      } else if (modifiedBody.includes('<body')) {
+        modifiedBody = modifiedBody.replace(/<body[^>]*>/, '$&' + fetchInterceptScript)
+      }
     }
     
     return new NextResponse(modifiedBody, {
@@ -163,6 +200,54 @@ export async function GET(request: NextRequest) {
         headers: { 'Content-Type': 'text/html' }
       }
     )
+  }
+}
+
+// POST - Proxy pour les requêtes POST (sauvegarde config, etc.)
+export async function POST(request: NextRequest) {
+  // Vérifier l'authentification - seuls super_admin peuvent modifier
+  const auth = await checkUserRole()
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: 401 })
+  }
+  
+  // Actionnaires ne peuvent pas faire de POST
+  if (auth.role === 'actionnaire') {
+    return NextResponse.json({ error: 'Accès en lecture seule' }, { status: 403 })
+  }
+
+  const bot = request.nextUrl.searchParams.get('bot')
+  const path = request.nextUrl.searchParams.get('path') || ''
+  
+  if (!bot || !BOT_URLS[bot]) {
+    return NextResponse.json({ error: 'Bot non trouvé' }, { status: 404 })
+  }
+
+  try {
+    const targetUrl = BOT_URLS[bot] + path
+    const body = await request.text()
+    
+    const response = await fetch(targetUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': request.headers.get('content-type') || 'application/json',
+        'X-VPS-Token': VPS_SECRET_TOKEN,
+      },
+      body: body,
+    })
+    
+    const contentType = response.headers.get('content-type') || 'application/json'
+    const responseBody = await response.text()
+    
+    return new NextResponse(responseBody, {
+      status: response.status,
+      headers: {
+        'Content-Type': contentType,
+      },
+    })
+  } catch (error) {
+    console.error('Proxy POST error:', error)
+    return NextResponse.json({ error: 'Erreur de connexion au bot' }, { status: 500 })
   }
 }
 
