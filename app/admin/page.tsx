@@ -102,6 +102,7 @@ export default function AdminPanel() {
     inSpread?: boolean
     legSide?: string
     spread?: number
+    currentTradePnL?: number
     zScore?: number
     mnqPrice?: number
     mesPrice?: number
@@ -109,6 +110,9 @@ export default function AdminPanel() {
       totalTrades: number
       winRate: number
       totalPnL: number
+      totalPnLNet?: number
+      winningTrades?: number
+      losingTrades?: number
     }
     lastUpdate?: string
     error?: string
@@ -302,7 +306,7 @@ export default function AdminPanel() {
   }
 
   // Contrôler un bot VPS
-  const controlVpsBot = async (botCode: string, action: 'start' | 'stop' | 'emergency-stop') => {
+  const controlVpsBot = async (botCode: string, action: 'start' | 'stop' | 'emergency-stop' | 'reboot') => {
     try {
       const response = await fetch('/api/bots', {
         method: 'POST',
@@ -311,6 +315,11 @@ export default function AdminPanel() {
       })
       
       if (response.ok) {
+        const data = await response.json()
+        // Afficher confirmation pour reboot
+        if (action === 'reboot') {
+          alert(`✅ ${botCode} redémarré avec succès !\n\nLe bot conserve ses paramètres et PNL.\nCliquez sur "Démarrer" pour relancer le trading.`)
+        }
         // Recharger l'état des bots
         await loadVpsBots()
       } else {
@@ -1576,7 +1585,7 @@ export default function AdminPanel() {
                           <div className="bg-white/5 rounded-lg p-3">
                             <p className="text-xs text-white/40 mb-1">Balance</p>
                             <p className="text-lg font-semibold text-[#C5A052]">
-                              ${vpsBot.paperStats?.totalPnL?.toLocaleString('fr-FR') || '0'}
+                              -
                             </p>
                           </div>
                           <div className="bg-white/5 rounded-lg p-3">
@@ -1584,15 +1593,15 @@ export default function AdminPanel() {
                             <p className={`text-lg font-semibold ${
                               vpsBot.inSpread ? 'text-yellow-400' : 'text-white/50'
                             }`}>
-                              {vpsBot.inSpread ? vpsBot.legSide : 'Aucune'}
+                              {vpsBot.inSpread ? (vpsBot.legSide || 'En cours') : 'Aucune'}
                             </p>
                           </div>
                           <div className="bg-white/5 rounded-lg p-3">
                             <p className="text-xs text-white/40 mb-1">P&L Trade</p>
                             <p className={`text-lg font-semibold ${
-                              (Number(vpsBot.spread) || 0) >= 0 ? 'text-green-400' : 'text-red-400'
+                              (Number(vpsBot.currentTradePnL) || 0) >= 0 ? 'text-green-400' : 'text-red-400'
                             }`}>
-                              ${typeof vpsBot.spread === 'number' ? vpsBot.spread.toFixed(2) : '0.00'}
+                              {vpsBot.inSpread ? `$${(vpsBot.currentTradePnL || 0).toFixed(2)}` : '-'}
                             </p>
                           </div>
                           <div className="bg-white/5 rounded-lg p-3">
@@ -1643,6 +1652,13 @@ export default function AdminPanel() {
                                   </button>
                                 </>
                               )}
+                              <button
+                                onClick={() => controlVpsBot(vpsBot.code, 'reboot')}
+                                className="flex items-center gap-2 px-4 py-2 bg-blue-500/20 text-blue-400 rounded-lg hover:bg-blue-500/30 transition-colors"
+                              >
+                                <RefreshCw className="w-4 h-4" />
+                                Reboot
+                              </button>
                               <Link
                                 href={`/admin/bots/${vpsBot.code}`}
                                 className="flex items-center gap-2 px-4 py-2 bg-[#C5A052]/20 text-[#C5A052] rounded-lg hover:bg-[#C5A052]/30 transition-colors ml-auto"

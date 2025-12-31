@@ -149,10 +149,15 @@ export async function GET(request: NextRequest) {
   window.fetch = function(url, options = {}) {
     let targetUrl = url;
     
-    // Si c'est une URL relative commençant par /api ou une URL relative simple
     if (typeof url === 'string') {
-      if (url.startsWith('/api/') || url.startsWith('/')) {
-        // Convertir en URL proxy
+      // Intercepter les URLs absolues vers bots-api.harol.org
+      if (url.includes('bots-api.harol.org')) {
+        const urlObj = new URL(url);
+        const path = urlObj.pathname.replace(/^\\/[^\\/]+\\//, ''); // Enlever /spreader/, /scalper/, etc.
+        targetUrl = PROXY_BASE + '?bot=' + BOT_NAME + '&path=' + encodeURIComponent(path);
+      }
+      // Si c'est une URL relative commençant par /api ou une URL relative simple
+      else if (url.startsWith('/api/') || url.startsWith('/')) {
         const path = url.startsWith('/') ? url.substring(1) : url;
         targetUrl = PROXY_BASE + '?bot=' + BOT_NAME + '&path=' + encodeURIComponent(path);
       } else if (!url.startsWith('http') && !url.startsWith('//')) {
