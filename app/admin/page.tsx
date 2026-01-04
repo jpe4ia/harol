@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Image from 'next/image'
 import Link from 'next/link'
 import { 
@@ -80,8 +80,17 @@ interface NewUserForm {
 
 export default function AdminPanel() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const [profile, setProfile] = useState<Profile | null>(null)
-  const [activeTab, setActiveTab] = useState<TabType>('dashboard')
+  const [activeTab, setActiveTab] = useState<TabType>(() => {
+    // Lire le paramètre tab de l'URL pour la navigation retour
+    const tabParam = searchParams.get('tab')
+    const validTabs: TabType[] = ['dashboard', 'api', 'bots', 'users', 'actionnaires', 'candidatures', 'traders', 'archives', 'security']
+    if (tabParam && validTabs.includes(tabParam as TabType)) {
+      return tabParam as TabType
+    }
+    return 'dashboard'
+  })
   const [loading, setLoading] = useState(true)
   
   // State pour les différentes sections

@@ -45,10 +45,10 @@ export default function BotInterfacePage() {
         <div className="text-center">
           <p className="text-red-400 mb-4">{error || 'Bot non trouvé'}</p>
           <button
-            onClick={() => router.push('/admin')}
+            onClick={() => router.push('/admin?tab=bots')}
             className="text-[#C5A052] hover:underline"
           >
-            Retour à l&apos;admin
+            Retour aux Bots Trading
           </button>
         </div>
       </div>
@@ -61,11 +61,11 @@ export default function BotInterfacePage() {
       <div className="bg-[#0d1320] border-b border-white/10 px-4 py-3 flex items-center justify-between">
         <div className="flex items-center gap-4">
           <button
-            onClick={() => router.push('/admin')}
+            onClick={() => router.push('/admin?tab=bots')}
             className="flex items-center gap-2 text-white/60 hover:text-white transition-colors"
           >
             <ArrowLeft className="w-5 h-5" />
-            Retour
+            Retour Bots
           </button>
           <div className="h-6 w-px bg-white/20" />
           <h1 className="text-white font-medium">{botConfig.name}</h1>

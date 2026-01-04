@@ -173,11 +173,11 @@ export default function AssistantPage() {
         <div className="max-w-6xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-4">
             <Link
-              href="/admin"
+              href="/admin?tab=bots"
               className="flex items-center gap-2 text-white/60 hover:text-white transition-colors"
             >
               <ArrowLeft className="w-5 h-5" />
-              Retour Admin
+              Retour Bots Trading
             </Link>
             <div className="h-6 w-px bg-white/20" />
             <div className="flex items-center gap-3">
