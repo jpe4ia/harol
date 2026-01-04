@@ -116,19 +116,11 @@ export default function AssistantPage() {
       const data = await response.json()
       
       if (data.success) {
-        // Message différent si vérifié ou pas
-        if (data.verified) {
-          showNotification('success', `✅ ${actionLabels[action]} de ${serviceLabel} réussi et vérifié !`)
-        } else {
-          showNotification('success', `✅ ${actionLabels[action]} de ${serviceLabel} réussi !`)
-        }
-        // Recharger le status
-        setTimeout(() => loadScraperStatus(), 1000)
-      } else if (data.needsAttention) {
-        // Le service a redémarré mais n'est pas opérationnel
-        showNotification('warning', `⚠️ ${serviceLabel} redémarré mais problème détecté`)
-        console.warn('Service needs attention:', data)
-        setTimeout(() => loadScraperStatus(), 1000)
+        // Afficher le message personnalisé s'il existe
+        const message = data.message || `${actionLabels[action]} de ${serviceLabel} réussi !`
+        showNotification('success', `✅ ${message}`)
+        // Recharger le status après un délai (le scraper met du temps à démarrer)
+        setTimeout(() => loadScraperStatus(), service === 'tradovate-scraper' ? 5000 : 2000)
       } else {
         showNotification('error', `❌ Erreur: ${data.error || 'Erreur inconnue'}`)
         console.error('Control error:', data)

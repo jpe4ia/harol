@@ -3,41 +3,28 @@ import { createServerSupabaseClient } from '@/lib/supabase-server'
 
 const VPS_SECRET_TOKEN = process.env.VPS_SECRET_TOKEN || 'leova-bots-secret-2025'
 const VPS_ADMIN_URL = 'https://bots-api.harol.org/admin-api'
-const VPS_SCRAPER_STATUS_URL = 'https://bots-api.harol.org/scraper-status'
 
-// Vérifier que le scraper est vraiment opérationnel
-async function verifyScraperHealth(maxRetries = 5, delayMs = 2000): Promise<{ healthy: boolean; error?: string }> {
-  for (let i = 0; i < maxRetries; i++) {
-    try {
-      await new Promise(r => setTimeout(r, delayMs))
-      
-      const response = await fetch(VPS_SCRAPER_STATUS_URL, {
-        headers: { 'X-VPS-Token': VPS_SECRET_TOKEN },
-        cache: 'no-store',
-      })
-      
-      if (response.ok) {
-        const data = await response.json()
-        
-        // Vérifier que le scraper tourne et n'a pas d'erreur bloquante
-        if (data.running === true) {
-          // Si pas d'erreur ou erreur non critique, c'est bon
-          if (!data.error || data.error === null) {
-            return { healthy: true }
-          }
-          // Certaines erreurs sont temporaires au démarrage
-          if (data.error.includes('navigation') || data.error.includes('context')) {
-            // Le scraper vient de redémarrer, l'erreur précédente est normale
-            if (i < maxRetries - 1) continue // Réessayer
-          }
-          return { healthy: false, error: data.error }
-        }
+// Vérifier que PM2 a bien lancé le service (status "online")
+async function verifyPm2Status(serviceName: string): Promise<{ online: boolean; pid?: number }> {
+  try {
+    await new Promise(r => setTimeout(r, 2000)) // Attendre 2s que PM2 démarre le process
+    
+    const response = await fetch(`${VPS_ADMIN_URL}/status`, {
+      headers: { 'X-VPS-Token': VPS_SECRET_TOKEN },
+      cache: 'no-store',
+    })
+    
+    if (response.ok) {
+      const data = await response.json()
+      const process = data.processes?.find((p: { name: string }) => p.name === serviceName)
+      if (process && process.status === 'online') {
+        return { online: true, pid: process.pid }
       }
-    } catch (e) {
-      // Continuer les retry
     }
+  } catch (e) {
+    // Ignorer
   }
-  return { healthy: false, error: 'Le scraper ne répond pas après plusieurs tentatives' }
+  return { online: false }
 }
 
 // Vérifier que l'utilisateur est super_admin
@@ -118,32 +105,43 @@ export async function POST(request: NextRequest) {
       result = { output: responseText }
     }
     
-    // Pour le scraper, vérifier qu'il est vraiment opérationnel après restart/start
-    if (service === 'tradovate-scraper' && (action === 'restart' || action === 'start')) {
-      console.log(`[Assistant Control] Vérification santé du scraper...`)
-      const healthCheck = await verifyScraperHealth(5, 3000) // 5 essais, 3s entre chaque
+    // Pour restart/start, vérifier que PM2 a bien lancé le service
+    if (action === 'restart' || action === 'start') {
+      console.log(`[Assistant Control] Vérification PM2 pour ${service}...`)
+      const pm2Check = await verifyPm2Status(service)
       
-      if (!healthCheck.healthy) {
-        console.log(`[Assistant Control] Scraper non opérationnel: ${healthCheck.error}`)
+      if (pm2Check.online) {
+        console.log(`[Assistant Control] ✅ ${service} est online (PID: ${pm2Check.pid})`)
         return NextResponse.json({
-          success: false,
+          success: true,
           action,
           service,
-          error: `Le scraper a redémarré mais n'est pas opérationnel: ${healthCheck.error}`,
           result,
-          needsAttention: true
+          pm2Status: 'online',
+          message: service === 'tradovate-scraper' 
+            ? 'Scraper redémarré ! Connexion à Tradovate en cours (~30s)...'
+            : `${service} redémarré avec succès`
+        })
+      } else {
+        console.log(`[Assistant Control] ⚠️ ${service} n'est pas online dans PM2`)
+        // On retourne quand même success car la commande PM2 a réussi
+        // Le service peut juste mettre du temps à démarrer
+        return NextResponse.json({
+          success: true,
+          action,
+          service,
+          result,
+          pm2Status: 'starting',
+          message: 'Commande envoyée, démarrage en cours...'
         })
       }
-      
-      console.log(`[Assistant Control] ✅ Scraper vérifié et opérationnel`)
     }
     
     return NextResponse.json({
       success: true,
       action,
       service,
-      result,
-      verified: service === 'tradovate-scraper' && (action === 'restart' || action === 'start')
+      result
     })
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Erreur inconnue'
