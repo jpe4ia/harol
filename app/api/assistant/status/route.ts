@@ -25,6 +25,13 @@ async function checkSuperAdmin() {
   return { authorized: true }
 }
 
+// Vérifier si les prix sont récents (moins de 5 minutes)
+function isPriceRecent(timestamp: number | null | undefined): boolean {
+  if (!timestamp) return false
+  const fiveMinutesAgo = Date.now() - 5 * 60 * 1000
+  return timestamp > fiveMinutesAgo
+}
+
 export async function GET() {
   const auth = await checkSuperAdmin()
   if (!auth.authorized) {
@@ -36,19 +43,32 @@ export async function GET() {
     const scraperResponse = await fetch('https://bots-api.harol.org/scraper-status', {
       headers: { 'X-VPS-Token': VPS_SECRET_TOKEN },
       cache: 'no-store',
+      next: { revalidate: 0 }
     })
     
     if (scraperResponse.ok) {
       const scraperData = await scraperResponse.json()
+      const hasPrice = !!(scraperData.lastPrices?.mnq || scraperData.lastPrices?.mes)
+      const priceTimestamp = scraperData.lastPrices?.timestamp
+      const isRecent = isPriceRecent(priceTimestamp)
+      
+      // Calculer l'âge des données
+      const dataAge = priceTimestamp ? Math.round((Date.now() - priceTimestamp) / 1000) : null
+      
       return NextResponse.json({
         running: scraperData.running || false,
-        connected: !!(scraperData.lastPrices?.mnq || scraperData.lastPrices?.mes),
+        connected: hasPrice && isRecent,
         lastPrice: scraperData.lastPrices ? {
           mnq: scraperData.lastPrices.mnq,
           mes: scraperData.lastPrices.mes,
-          timestamp: scraperData.lastPrices.timestamp,
+          timestamp: priceTimestamp,
         } : null,
         error: scraperData.error,
+        // Informations supplémentaires
+        dataAge, // Âge des données en secondes
+        isStale: hasPrice && !isRecent, // true si données anciennes
+        atr5s: scraperData.atr5s,
+        atr5m: scraperData.atr5m,
       })
     }
     
@@ -61,14 +81,18 @@ export async function GET() {
     if (botResponse.ok) {
       const botData = await botResponse.json()
       const hasData = !!(botData.mnqPrice || botData.mesPrice)
+      const isRecent = isPriceRecent(botData.lastUpdate)
+      
       return NextResponse.json({
-        running: hasData, // Actif si les prix arrivent
-        connected: hasData,
+        running: hasData,
+        connected: hasData && isRecent,
         lastPrice: hasData ? {
           mnq: botData.mnqPrice,
           mes: botData.mesPrice,
-          timestamp: Date.now(),
+          timestamp: botData.lastUpdate || Date.now(),
         } : null,
+        isStale: hasData && !isRecent,
+        source: 'bot-fallback',
       })
     }
 
@@ -78,10 +102,14 @@ export async function GET() {
       error: 'Scraper non disponible',
     })
   } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Erreur inconnue'
+    console.error(`[Assistant Status] Error: ${errorMessage}`)
+    
     return NextResponse.json({
       running: false,
       connected: false,
       error: 'Impossible de contacter le VPS',
+      details: errorMessage,
     })
   }
 }

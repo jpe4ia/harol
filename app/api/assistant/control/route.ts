@@ -39,23 +39,48 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Action invalide' }, { status: 400 })
     }
 
-    // Appeler l'Admin API sur le VPS
-    const response = await fetch(`${VPS_ADMIN_URL}/${action}/${service}`, {
+    const targetUrl = `${VPS_ADMIN_URL}/${action}/${service}`
+    console.log(`[Assistant Control] Calling: ${targetUrl}`)
+
+    // Appeler l'Admin API sur le VPS avec timeout
+    const controller = new AbortController()
+    const timeoutId = setTimeout(() => controller.abort(), 30000)
+    
+    const response = await fetch(targetUrl, {
       method: 'POST',
       headers: {
         'X-VPS-Token': VPS_SECRET_TOKEN,
+        'Content-Type': 'application/json',
       },
+      signal: controller.signal,
     })
+    
+    clearTimeout(timeoutId)
+
+    const responseText = await response.text()
+    console.log(`[Assistant Control] Response status: ${response.status}`)
+    console.log(`[Assistant Control] Response body: ${responseText.substring(0, 200)}...`)
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ error: 'Erreur VPS' }))
+      let errorData
+      try {
+        errorData = JSON.parse(responseText)
+      } catch {
+        errorData = { error: responseText || 'Erreur VPS' }
+      }
       return NextResponse.json({ 
         success: false, 
-        error: error.error || `Erreur HTTP ${response.status}` 
+        error: errorData.error || `Erreur HTTP ${response.status}`,
+        details: { status: response.status, url: targetUrl }
       }, { status: response.status })
     }
 
-    const result = await response.json()
+    let result
+    try {
+      result = JSON.parse(responseText)
+    } catch {
+      result = { output: responseText }
+    }
     
     return NextResponse.json({
       success: true,
@@ -64,8 +89,18 @@ export async function POST(request: NextRequest) {
       result
     })
   } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Erreur inconnue'
+    console.error(`[Assistant Control] Error: ${errorMessage}`)
+    
+    if (errorMessage.includes('abort')) {
+      return NextResponse.json(
+        { error: 'Timeout - Le VPS ne répond pas', details: errorMessage },
+        { status: 504 }
+      )
+    }
+    
     return NextResponse.json(
-      { error: 'Erreur lors du contrôle du service' },
+      { error: 'Erreur lors du contrôle du service', details: errorMessage },
       { status: 500 }
     )
   }

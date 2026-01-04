@@ -27,7 +27,9 @@ interface ScraperStatus {
     mes: number | null
     timestamp: number
   }
-  error?: string
+  error?: string | null
+  dataAge?: number | null
+  isStale?: boolean
 }
 
 export default function AssistantPage() {
@@ -36,6 +38,23 @@ export default function AssistantPage() {
   const [loading, setLoading] = useState(true)
   const [actionLoading, setActionLoading] = useState(false)
   const [authorized, setAuthorized] = useState(false)
+  const [notification, setNotification] = useState<{ type: 'success' | 'error' | 'warning', message: string } | null>(null)
+
+  // Afficher une notification temporaire
+  const showNotification = (type: 'success' | 'error' | 'warning', message: string) => {
+    setNotification({ type, message })
+    setTimeout(() => setNotification(null), 5000)
+  }
+
+  // Formater le temps écoulé
+  const formatTimeAgo = (timestamp: number) => {
+    const seconds = Math.floor((Date.now() - timestamp) / 1000)
+    if (seconds < 60) return `${seconds}s`
+    const minutes = Math.floor(seconds / 60)
+    if (minutes < 60) return `${minutes}min`
+    const hours = Math.floor(minutes / 60)
+    return `${hours}h ${minutes % 60}min`
+  }
 
   // Vérifier que l'utilisateur est super_admin
   useEffect(() => {
@@ -85,6 +104,9 @@ export default function AssistantPage() {
 
   const controlScraper = async (action: 'start' | 'stop' | 'restart', service: string = 'tradovate-scraper') => {
     setActionLoading(true)
+    const actionLabels = { start: 'Démarrage', stop: 'Arrêt', restart: 'Redémarrage' }
+    const serviceLabel = service === 'all' ? 'tous les services' : service
+    
     try {
       const response = await fetch('/api/assistant/control', {
         method: 'POST',
@@ -92,15 +114,18 @@ export default function AssistantPage() {
         body: JSON.stringify({ action, service }),
       })
       const data = await response.json()
+      
       if (data.success) {
+        showNotification('success', `✅ ${actionLabels[action]} de ${serviceLabel} réussi !`)
         // Attendre un peu puis recharger le status
-        setTimeout(() => loadScraperStatus(), 2000)
+        setTimeout(() => loadScraperStatus(), 3000)
       } else {
-        alert(data.error || 'Erreur lors de l\'action')
+        showNotification('error', `❌ Erreur: ${data.error || 'Erreur inconnue'}`)
+        console.error('Control error:', data)
       }
     } catch (error) {
       console.error('Erreur contrôle scraper:', error)
-      alert('Erreur de connexion')
+      showNotification('error', '❌ Erreur de connexion au serveur')
     } finally {
       setActionLoading(false)
     }
@@ -124,6 +149,23 @@ export default function AssistantPage() {
 
   return (
     <div className="min-h-screen bg-[#0a0f1a]">
+      {/* Notification Toast */}
+      {notification && (
+        <div className={`fixed top-4 right-4 z-50 px-4 py-3 rounded-lg shadow-lg animate-slide-in ${
+          notification.type === 'success' ? 'bg-green-500/90 text-white' :
+          notification.type === 'error' ? 'bg-red-500/90 text-white' :
+          'bg-yellow-500/90 text-black'
+        }`}>
+          <div className="flex items-center gap-2">
+            {notification.type === 'success' && <CheckCircle className="w-5 h-5" />}
+            {notification.type === 'error' && <XCircle className="w-5 h-5" />}
+            {notification.type === 'warning' && <AlertCircle className="w-5 h-5" />}
+            <span>{notification.message}</span>
+            <button onClick={() => setNotification(null)} className="ml-2 hover:opacity-70">×</button>
+          </div>
+        </div>
+      )}
+
       {/* Header */}
       <div className="bg-[#0d1320] border-b border-white/10 px-6 py-4">
         <div className="max-w-6xl mx-auto flex items-center justify-between">
@@ -203,18 +245,49 @@ export default function AssistantPage() {
               </div>
 
               {scraperStatus?.lastPrice && (
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="p-3 bg-white/5 rounded-lg">
-                    <p className="text-xs text-white/40 mb-1">MNQ</p>
-                    <p className="text-lg font-mono text-white">
-                      {scraperStatus.lastPrice.mnq?.toFixed(2) || '-'}
-                    </p>
+                <>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="p-3 bg-white/5 rounded-lg">
+                      <p className="text-xs text-white/40 mb-1">MNQ</p>
+                      <p className="text-lg font-mono text-white">
+                        {scraperStatus.lastPrice.mnq?.toFixed(2) || '-'}
+                      </p>
+                    </div>
+                    <div className="p-3 bg-white/5 rounded-lg">
+                      <p className="text-xs text-white/40 mb-1">MES</p>
+                      <p className="text-lg font-mono text-white">
+                        {scraperStatus.lastPrice.mes?.toFixed(2) || '-'}
+                      </p>
+                    </div>
                   </div>
-                  <div className="p-3 bg-white/5 rounded-lg">
-                    <p className="text-xs text-white/40 mb-1">MES</p>
-                    <p className="text-lg font-mono text-white">
-                      {scraperStatus.lastPrice.mes?.toFixed(2) || '-'}
-                    </p>
+                  
+                  {/* Timestamp et état des données */}
+                  <div className={`flex items-center justify-between p-2 rounded-lg text-xs ${
+                    scraperStatus.isStale ? 'bg-orange-500/10 border border-orange-500/20' : 'bg-white/5'
+                  }`}>
+                    <span className="text-white/50">Dernière mise à jour</span>
+                    <span className={scraperStatus.isStale ? 'text-orange-400' : 'text-white/70'}>
+                      {scraperStatus.lastPrice.timestamp 
+                        ? formatTimeAgo(scraperStatus.lastPrice.timestamp)
+                        : '-'
+                      }
+                      {scraperStatus.isStale && ' (données périmées)'}
+                    </span>
+                  </div>
+                </>
+              )}
+
+              {/* Affichage de l'erreur du scraper */}
+              {scraperStatus?.error && (
+                <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-lg">
+                  <div className="flex items-start gap-2">
+                    <XCircle className="w-4 h-4 text-red-400 mt-0.5 flex-shrink-0" />
+                    <div>
+                      <p className="text-red-400 text-sm font-medium">Erreur détectée</p>
+                      <p className="text-red-400/70 text-xs mt-1 break-all">
+                        {scraperStatus.error}
+                      </p>
+                    </div>
                   </div>
                 </div>
               )}
@@ -360,6 +433,19 @@ export default function AssistantPage() {
           background: rgba(255, 255, 255, 0.03);
           border: 1px solid rgba(255, 255, 255, 0.08);
           backdrop-filter: blur(10px);
+        }
+        @keyframes slide-in {
+          from {
+            transform: translateX(100%);
+            opacity: 0;
+          }
+          to {
+            transform: translateX(0);
+            opacity: 1;
+          }
+        }
+        .animate-slide-in {
+          animation: slide-in 0.3s ease-out;
         }
       `}</style>
     </div>
